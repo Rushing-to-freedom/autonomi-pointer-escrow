@@ -21,3 +21,25 @@ xdg-open index.html
 
 # Windows
 start index.html
+```
+
+Or serve it locally:
+
+```bash
+npx serve .
+# or
+python3 -m http.server 8000
+```
+
+Then visit http://localhost:8000
+
+## Status
+
+🟢 **Design preview** — all data is hardcoded, all actions are simulated with `setTimeout`. This is not connected to any real contract or network.
+
+## Notes
+
+- All amounts are in **ANT** (Autonomi token)
+- All addresses are placeholder (`0xYou...beef`, `ptr:9f4c...a12b`)
+- Tooltips (`?` icons) explain each field — hover to see them
+```
