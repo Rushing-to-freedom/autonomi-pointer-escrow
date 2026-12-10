@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Autonomi Escrow Wallet</title>
+<style>
+  :root {
+    --bg: #0b0e14; --bg2: #121722; --bg3: #1a2030; --border: #232c3d;
+    --text: #e6e9ef; --muted: #8a94a6; --accent: #6c8cff; --accent2: #a855f7;
+    --green: #22c55e; --red: #ef4444; --yellow: #eab308;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; background: var(--bg2); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+  .logo .dot { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+  .networks { display: flex; gap: 8px; }
+  .net-badge { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 20px; background: var(--bg3); border: 1px solid var(--border); font-size: 12px; color: var(--muted); position: relative; cursor: help; }
+  .net-badge .led { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+
+  nav { display: flex; gap: 4px; padding: 12px 20px 0; background: var(--bg2); border-bottom: 1px solid var(--border); }
+  nav button { background: transparent; border: none; color: var(--muted); padding: 10px 16px; font-size: 14px; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; font-weight: 500; }
+  nav button:hover { color: var(--text); }
+  nav button.active { color: var(--text); border-bottom-color: var(--accent); }
+
+  main { padding: 20px; max-width: 860px; margin: 0 auto; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  .card h3 { font-size: 15px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+
+  .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .section-head h2 { font-size: 18px; font-weight: 600; }
+
+  .balances { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .balance { background: var(--bg3); border-radius: 10px; padding: 16px; border: 1px solid var(--border); }
+  .balance .label { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+  .balance .amount { font-size: 22px; font-weight: 700; }
+  .balance .amount small { font-size: 13px; color: var(--muted); font-weight: 400; }
+
+  .btn { background: var(--accent); color: white; border: none; padding: 10px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: filter 0.15s; display: inline-flex; align-items: center; gap: 6px; position: relative; }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn.secondary { background: var(--bg3); color: var(--text); border: 1px solid var(--border); }
+  .btn.success { background: var(--green); }
+  .btn.danger { background: var(--red); }
+  .btn.small { padding: 6px 12px; font-size: 12px; }
+
+  .offer { display: flex; justify-content: space-between; align-items: center; padding: 14px; background: var(--bg3); border-radius: 10px; margin-bottom: 10px; border: 1px solid var(--border); transition: border-color 0.15s; }
+  .offer:hover { border-color: var(--accent); }
+  .offer.clickable { cursor: pointer; }
+  .offer.clickable:hover { border-color: var(--accent); }
+  .offer .info { flex: 1; min-width: 0; }
+  .offer .title { font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .offer .meta { font-size: 12px; color: var(--muted); font-family: monospace; word-break: break-all; }
+
+  .status-pill { font-size: 11px; padding: 3px 8px; border-radius: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; }
+  .status-pill.open { background: rgba(108,140,255,0.15); color: var(--accent); }
+  .status-pill.locked { background: rgba(234,179,8,0.15); color: var(--yellow); }
+  .status-pill.done { background: rgba(34,197,94,0.15); color: var(--green); }
+  .status-pill.verifying { background: rgba(168,85,247,0.15); color: var(--accent2); }
+  .status-pill.expired { background: rgba(239,68,68,0.15); color: var(--red); }
+
+  .form-row { margin-bottom: 12px; }
+  .form-row label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .form-row input { width: 100%; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 13px; font-family: monospace; }
+  .form-row input:focus { outline: none; border-color: var(--accent); }
+
+  .fields { display: flex; flex-direction: column; gap: 6px; }
+  .field { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 8px 0; border-bottom: 1px dashed var(--border); }
+  .field:last-child { border-bottom: none; }
+  .field .k { color: var(--muted); font-size: 12px; flex-shrink: 0; min-width: 160px; display: flex; align-items: center; gap: 4px; }
+  .field .v { font-family: monospace; font-size: 12px; text-align: right; word-break: break-all; flex: 1; }
+  .field .v.ok { color: var(--green); }
+  .field .v.warn { color: var(--yellow); }
+
+  .tag { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; margin-left: 6px; text-transform: uppercase; letter-spacing: 0.3px; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .tag-chain { background: rgba(108,140,255,0.15); color: var(--accent); }
+  .tag-verified { background: rgba(34,197,94,0.15); color: var(--green); }
+
+  .copyable { cursor: pointer; border-bottom: 1px dotted transparent; transition: border-color 0.15s; }
+  .copyable:hover { border-bottom-color: var(--muted); }
+
+  .tip { position: relative; cursor: help; }
+  .tip::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); background: #050810; color: var(--text); padding: 8px 12px; border-radius: 8px; font-size: 12px; width: max-content; max-width: 280px; text-align: left; opacity: 0; pointer-events: none; transition: opacity 0.15s; z-index: 1000; border: 1px solid var(--border); line-height: 1.45; box-shadow: 0 8px 24px rgba(0,0,0,0.6); font-weight: 400; text-transform: none; letter-spacing: 0; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; white-space: normal; }
+  .tip:hover::after { opacity: 1; }
+  .tip.below::after { bottom: auto; top: calc(100% + 8px); }
+  .tip-icon { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; background: var(--bg3); border: 1px solid var(--border); color: var(--muted); font-size: 9px; font-weight: 700; margin-left: 4px; cursor: help; position: relative; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-style: normal; flex-shrink: 0; }
+  .tip-icon:hover { color: var(--text); border-color: var(--accent); }
+
+  .steps { list-style: none; }
+  .step { display: flex; gap: 14px; padding: 12px 0; position: relative; }
+  .step:not(:last-child)::before { content: ""; position: absolute; left: 13px; top: 38px; bottom: -12px; width: 2px; background: var(--border); }
+  .step.done:not(:last-child)::before { background: var(--green); }
+  .step .marker { width: 28px; height: 28px; border-radius: 50%; background: var(--bg3); border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; position: relative; z-index: 1; }
+  .step.done .marker { background: var(--green); border-color: var(--green); color: white; }
+  .step.active .marker { background: var(--accent); border-color: var(--accent); color: white; animation: pulse 1.5s infinite; }
+  .step.fail .marker { background: var(--red); border-color: var(--red); color: white; }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(108,140,255,0.5); } 50% { box-shadow: 0 0 0 8px rgba(108,140,255,0); } }
+  .step .body { flex: 1; padding-top: 3px; }
+  .step .title { font-weight: 600; margin-bottom: 3px; }
+  .step .desc { font-size: 12px; color: var(--muted); }
+
+  .check { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; font-size: 13px; }
+  .check .icon { width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; margin-top: 1px; }
+  .check.ok .icon { background: rgba(34,197,94,0.15); color: var(--green); }
+  .check.fail .icon { background: rgba(239,68,68,0.15); color: var(--red); }
+  .check.pending .icon { background: rgba(234,179,8,0.15); color: var(--yellow); }
+  .check .txt { flex: 1; }
+  .check .txt small { display: block; color: var(--muted); font-size: 11px; font-family: monospace; margin-top: 2px; word-break: break-all; }
+
+  .chain { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding: 12px 0; margin: 8px 0; }
+  .chain-node { padding: 8px 12px; border-radius: 8px; background: var(--bg3); border: 1px solid var(--border); font-size: 11px; white-space: nowrap; text-align: center; font-family: monospace; }
+  .chain-node .hash { font-size: 10px; color: var(--muted); display: block; margin-top: 2px; }
+  .chain-node.final { border-color: var(--green); }
+  .chain-node.target { border-color: var(--accent); background: rgba(108,140,255,0.1); }
+  .chain-arrow { color: var(--muted); font-size: 16px; }
+
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(100px); background: var(--bg3); border: 1px solid var(--border); padding: 12px 20px; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); font-size: 13px; transition: transform 0.3s; z-index: 100; max-width: 90%; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.ok { border-color: var(--green); }
+  .toast.err { border-color: var(--red); }
+
+  .empty { text-align: center; padding: 30px; color: var(--muted); font-size: 13px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .mono { font-family: monospace; font-size: 12px; color: var(--muted); }
+
+  .warning-banner { background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3); border-radius: 8px; padding: 10px 12px; font-size: 12px; color: #fca5a5; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><span class="dot"></span>Autonomi Escrow</div>
+  <div class="networks">
+    <div class="net-badge tip below" data-tip="Escrow smart contract and ANT settlements are on Arbitrum One (L2)"><span class="led"></span>Arbitrum</div>
+    <div class="net-badge tip below" data-tip="Pointers and offer data are stored in the decentralized Autonomi 2.0 network"><span class="led"></span>Autonomi 2.0</div>
+  </div>
+</header>
+
+<nav>
+  <button data-view="dashboard" class="active">Wallet</button>
+  <button data-view="offers">Offers</button>
+  <button data-view="deals">Deals</button>
+</nav>
+
+<main>
+
+  <!-- DASHBOARD -->
+  <div class="view active" id="dashboard">
+    <div class="card">
+      <h3>Balances <span class="tip-icon tip" data-tip="ANT tokens in both networks. On Arbitrum — for escrow settlements, in Autonomi — for working with pointers">?</span></h3>
+      <div class="balances">
+        <div class="balance">
+          <div class="label">Arbitrum — ANT</div>
+          <div class="amount">1,250.00 <small>ANT</small></div>
+        </div>
+        <div class="balance">
+          <div class="label">Autonomi — ANT</div>
+          <div class="amount">4,820 <small>ANT</small></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Quick actions</h3>
+      <div class="actions">
+        <button class="btn" onclick="go('offers')">Browse offers</button>
+        <button class="btn secondary" onclick="go('create')">Create offer</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Active deals <span class="tip-icon tip" data-tip="Deals with OPEN, LOCKED or VERIFYING status. Click on a deal to view details">?</span></h3>
+      <div id="activeDeals"></div>
+    </div>
+  </div>
+
+  <!-- OFFERS -->
+  <div class="view" id="offers">
+    <div class="section-head">
+      <h2>Offers</h2>
+      <button class="btn" onclick="go('create')">+ Create offer</button>
+    </div>
+
+    <div class="card">
+      <h3>For you <span class="tip-icon tip" data-tip="Offers published by other sellers for your Arbitrum address. Here you are the Buyer">?</span></h3>
+      <div id="incomingOffers"></div>
+    </div>
+
+    <div class="card">
+      <h3>Your offers <span class="tip-icon tip" data-tip="Offers you published as a Seller. Awaiting a buyer or already in progress">?</span></h3>
+      <div id="outgoingOffers"></div>
+    </div>
+
+    <div class="card" id="createCard" style="display:none;">
+      <h3>Create offer</h3>
+      <div class="form-row">
+        <label>Buyer address (Arbitrum)</label>
+        <input id="buyerAddr" value="0xBuyer...7f3a" />
+      </div>
+      <div class="form-row">
+        <label>Root pointer (Autonomi)</label>
+        <input id="rootAddr" value="ptr:0x11...aa00" />
+      </div>
+      <div class="form-row">
+        <label>Last updatable pointer address (Autonomi)</label>
+        <input id="pointerAddr" value="ptr:9f4c...a12b" />
+      </div>
+      <div class="form-row">
+        <label>Expected final target</label>
+        <input id="targetAddr" value="chunk:3d7e...c9f0" />
+      </div>
+      <div class="form-row">
+        <label>Price (ANT)</label>
+        <input id="price" value="250.00" />
+      </div>
+      <div class="actions">
+        <button class="btn" onclick="publishOffer()">Publish offer</button>
+        <button class="btn secondary" onclick="go('offers')">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OFFER DETAIL -->
+  <div class="view" id="offerDetail">
+    <div class="card">
+      <h3>
+        <span>Offer details <span class="tip-icon tip" data-tip="The offer is published in the Arbitrum smart contract and addressed to a specific buyer">?</span></span>
+        <span class="status-pill open" id="odStatus">OPEN</span>
+      </h3>
+      <div class="mono" style="margin-bottom:14px;">
+        ID: <span id="odId" class="copyable" onclick="copyVal(this)">—</span>
+      </div>
+
+      <h3 style="margin-top:10px;">Publication <span class="tip-icon tip" data-tip="Where exactly the offer is stored: contract address, publication tx, block">?</span></h3>
+      <div class="fields">
+        <div class="field"><span class="k">Network</span><span class="v">Arbitrum One <span class="tag tag-chain">L2</span></span></div>
+        <div class="field"><span class="k">Smart contract <span class="tip-icon tip" data-tip="Escrow smart contract address. All offers and locked tokens are stored there">?</span></span><span class="v copyable" onclick="copyVal(this)" data-copy="0xESCROW7a2f9b3c">0xESCROW...7a2f <span class="tag tag-verified">verified</span></span></div>
+        <div class="field"><span class="k">Transaction</span><span class="v copyable" onclick="copyVal(this)" id="odTx">—</span></div>
+        <div class="field"><span class="k">Block</span><span class="v" id="odBlock">—</span></div>
+        <div class="field"><span class="k">Published at</span><span class="v" id="odPublished">—</span></div>
+      </div>
+
+      <h3 style="margin-top:18px;">Parties</h3>
+      <div class="fields">
+        <div class="field"><span class="k">Seller (Arbitrum)</span><span class="v" id="odSeller">—</span></div>
+        <div class="field"><span class="k">Buyer (Arbitrum)</span><span class="v" id="odBuyer">—</span></div>
+      </div>
+
+      <h3 style="margin-top:18px;">Autonomi data</h3>
+      <div class="fields">
+        <div class="field"><span class="k">Root pointer <span class="tip-icon tip" data-tip="Start of the chain. The buyer's client traverses the entire chain from root to the last pointer">?</span></span><span class="v" id="odRoot">—</span></div>
+        <div class="field"><span class="k">Last updatable <span class="tip-icon tip" data-tip="The pointer the seller is allowed to update. All previous pointers in the chain are finalized and immutable">?</span></span><span class="v" id="odPointer">—</span></div>
+        <div class="field"><span class="k">Expected target <span class="tip-icon tip" data-tip="Address that the last pointer should point to after the seller updates it">?</span></span><span class="v" id="odTarget">—</span></div>
+        <div class="field"><span class="k">Autonomi pubkey <span class="tip-icon tip" data-tip="Seller's BLS public key in Autonomi. Used to verify the pointer signature (owner field)">?</span></span><span class="v" id="odPubkey">—</span></div>
+      </div>
+
+      <h3 style="margin-top:18px;">Verifications</h3>
+      <div class="fields">
+        <div class="field"><span class="k">Address binding signature <span class="tip-icon tip" data-tip="Seller's cryptographic signature linking their Arbitrum address to their Autonomi key">?</span></span><span class="v ok" id="odBindSig">✓ valid</span></div>
+        <div class="field"><span class="k">Deadline <span class="tip-icon tip" data-tip="Deadline by which the deal must be completed. After expiry, the buyer can reclaim their tokens">?</span></span><span class="v" id="odDeadline">—</span></div>
+      </div>
+
+      <h3 style="margin-top:18px;">Financials</h3>
+      <div class="fields">
+        <div class="field"><span class="k">Price <span class="tip-icon tip" data-tip="Amount of ANT the buyer will lock in the escrow smart contract">?</span></span><span class="v" id="odPrice">—</span></div>
+      </div>
+
+      <div class="actions" style="margin-top:20px;">
+        <button class="btn secondary" onclick="go('offers')">← Back to offers</button>
+        <button class="btn" id="odStartBtn" onclick="startDealFromOffer()">Start deal</button>
+        <button class="btn danger" id="odCancelBtn" style="display:none;" onclick="cancelOfferFromDetail()">Cancel offer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DEALS (list of all deals) -->
+  <div class="view" id="deals">
+    <div class="section-head">
+      <h2>All deals <span class="tip-icon tip" data-tip="All your deals: as Buyer (🛒) and as Seller (💰). Click on a deal to view details">?</span></h2>
+    </div>
+    <div class="card">
+      <div id="dealsList"></div>
+    </div>
+  </div>
+
+  <!-- DEAL DETAIL -->
+  <div class="view" id="dealDetail">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+        <h3 style="margin:0;">Deal <span class="status-pill open" id="ddStatus">—</span></h3>
+        <button class="btn secondary small" onclick="go('deals')">← Back to deals</button>
+      </div>
+      <div class="mono" style="margin-bottom:14px;">ID: <span id="ddId" class="copyable" onclick="copyVal(this)">—</span></div>
+
+      <div id="ddWarning" style="display:none;"></div>
+
+      <h3 style="margin-top:6px;">Parameters</h3>
+      <div class="fields">
+        <div class="field"><span class="k">Your role</span><span class="v" id="ddRole">—</span></div>
+        <div class="field"><span class="k">Counterparty</span><span class="v" id="ddCounterparty">—</span></div>
+        <div class="field"><span class="k">Last pointer</span><span class="v" id="ddPointer">—</span></div>
+        <div class="field"><span class="k">Expected target</span><span class="v" id="ddTarget">—</span></div>
+        <div class="field"><span class="k">Price</span><span class="v" id="ddPrice">—</span></div>
+        <div class="field"><span class="k">Created</span><span class="v" id="ddCreated">—</span></div>
+      </div>
+
+      <h3 style="margin-top:18px;">Pointer chain <span class="tip-icon tip" data-tip="Path from the root pointer to the final target. Green borders — finalized and immutable pointers">?</span></h3>
+      <div class="chain" id="ddChain"></div>
+
+      <h3 style="margin-top:18px;">Buyer verifications <span class="tip-icon tip" data-tip="What the buyer's client verifies before locking tokens: chain finalization, signatures, updatability of the last pointer">?</span></h3>
+      <div id="ddChecks"></div>
+
+      <h3 style="margin-top:18px;">Deal progress <span class="tip-icon tip" data-tip="All deal execution stages. Active step is highlighted in blue, completed — in green">?</span></h3>
+      <ul class="steps" id="ddSteps"></ul>
+
+      <div class="actions" style="margin-top:18px;" id="ddActions"></div>
+    </div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ---------- State ----------
+const state = {
+  offers: [
+    {
+      id: '0xOFR1...aa01',
+      direction: 'incoming',
+      seller: '0xSeller...9c2d',
+      buyer: '0xYou...beef',
+      root: 'ptr:0x11...aa00',
+      pointer: 'ptr:9f4c...a12b',
+      target: 'chunk:3d7e...c9f0',
+      pubkey: 'bls:0x8a7f...2e91',
+      price: '250.00',
+      deadline: '2026-12-20 18:00 UTC',
+      status: 'open',
+      tx: '0x9b3c4e5a...aa01',
+      block: '312 456 789',
+      publishedAt: '2026-12-09 14:23 UTC'
+    },
+    {
+      id: '0xOFR5...ee05',
+      direction: 'incoming',
+      seller: '0xSeller...4d5e',
+      buyer: '0xYou...beef',
+      root: 'ptr:0xab...cc00',
+      pointer: 'ptr:77ee...c001',
+      target: 'chunk:aa11...d002',
+      pubkey: 'bls:0x1122...3344',
+      price: '120.00',
+      deadline: '2026-12-15 12:00 UTC',
+      status: 'open',
+      tx: '0xaa11bb22...ee05',
+      block: '312 460 001',
+      publishedAt: '2026-12-08 09:12 UTC'
+    },
+    {
+      id: '0xOFR2...bb02',
+      direction: 'outgoing',
+      seller: '0xYou...beef',
+      buyer: '0xBuyer...7f3a',
+      root: 'ptr:0x22...bb00',
+      pointer: 'ptr:33cc...dd11',
+      target: 'chunk:44ee...ff22',
+      pubkey: 'bls:0xYOUR...key1',
+      price: '80.00',
+      deadline: '2026-12-18 20:00 UTC',
+      status: 'open',
+      tx: '0xbb22cc33...bb02',
+      block: '312 458 222',
+      publishedAt: '2026-12-08 16:45 UTC'
+    }
+  ],
+  deals: [
+    {
+      id: '0xDEAL...01',
+      offerId: '0xOFR1...aa01',
+      role: 'buyer',
+      counterparty: '0xSeller...9c2d',
+      seller: '0xSeller...9c2d',
+      buyer: '0xYou...beef',
+      pointer: 'ptr:9f4c...a12b',
+      target: 'chunk:3d7e...c9f0',
+      price: '250.00',
+      status: 'open',
+      createdAt: '2026-12-09 14:30 UTC'
+    },
+    {
+      id: '0xDEAL...02',
+      offerId: '0xOFR2...bb02',
+      role: 'seller',
+      counterparty: '0xBuyer...7f3a',
+      seller: '0xYou...beef',
+      buyer: '0xBuyer...7f3a',
+      pointer: 'ptr:77ee...c001',
+      target: 'chunk:aa11...d002',
+      price: '120.00',
+      status: 'locked',
+      createdAt: '2026-12-08 11:20 UTC'
+    },
+    {
+      id: '0xDEAL...03',
+      offerId: '0xOFR3...cc03',
+      role: 'buyer',
+      counterparty: '0xSeller...1a2b',
+      seller: '0xSeller...1a2b',
+      buyer: '0xYou...beef',
+      pointer: 'ptr:55dd...beef',
+      target: 'chunk:99cc...ee00',
+      price: '80.00',
+      status: 'verifying',
+      createdAt: '2026-12-07 18:05 UTC'
+    },
+    {
+      id: '0xDEAL...04',
+      offerId: '0xOFR4...dd04',
+      role: 'seller',
+      counterparty: '0xBuyer...3c4d',
+      seller: '0xYou...beef',
+      buyer: '0xBuyer...3c4d',
+      pointer: 'ptr:11aa...2233',
+      target: 'chunk:44bb...5566',
+      price: '500.00',
+      status: 'done',
+      createdAt: '2026-12-05 10:00 UTC'
+    },
+    {
+      id: '0xDEAL...05',
+      offerId: '0xOFR6...ff06',
+      role: 'buyer',
+      counterparty: '0xSeller...5e6f',
+      seller: '0xSeller...5e6f',
+      buyer: '0xYou...beef',
+      pointer: 'ptr:88aa...bbcc',
+      target: 'chunk:ddee...ff00',
+      price: '200.00',
+      status: 'expired',
+      createdAt: '2026-11-28 15:00 UTC'
+    }
+  ],
+  currentOffer: null,
+  currentDeal: null
+};
+
+// ---------- Helpers ----------
+function go(view) {
+  if (view === 'create') {
+    setActiveNav('offers');
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('offers').classList.add('active');
+    document.getElementById('createCard').style.display = 'block';
+    renderOffers();
+    return;
+  }
+  if (view === 'offerDetail') {
+    setActiveNav('offers');
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('offerDetail').classList.add('active');
+    renderOfferDetail();
+    return;
+  }
+  if (view === 'dealDetail') {
+    setActiveNav('deals');
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById('dealDetail').classList.add('active');
+    renderDealDetail();
+    return;
+  }
+  setActiveNav(view);
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(view).classList.add('active');
+
+  if (view === 'offers') { document.getElementById('createCard').style.display = 'none'; renderOffers(); }
+  if (view === 'dashboard') renderActiveDeals();
+  if (view === 'deals') renderDealsList();
+}
+
+function setActiveNav(view) {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+}
+
+function showToast(msg, type = 'ok') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + type;
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.className = 'toast ' + type, 3000);
+}
+
+function copyVal(el) {
+  const text = el.dataset.copy || el.textContent.trim();
+  navigator.clipboard?.writeText(text).then(() => showToast('Copied: ' + text));
+}
+
+const STATUS_LABELS = { open: 'OPEN', locked: 'LOCKED', verifying: 'VERIFYING', done: 'DONE', expired: 'EXPIRED' };
+
+// ---------- Active deals (dashboard) ----------
+function renderActiveDeals() {
+  const el = document.getElementById('activeDeals');
+  const active = state.deals.filter(d => ['open', 'locked', 'verifying'].includes(d.status));
+  if (active.length === 0) {
+    el.innerHTML = '<div class="empty">No active deals</div>';
+    return;
+  }
+  el.innerHTML = active.map(d => {
+    const roleIcon = d.role === 'buyer' ? '🛒' : '💰';
+    const roleLabel = d.role === 'buyer' ? 'Buyer' : 'Seller';
+    return `
+      <div class="offer clickable" style="flex-direction:column; align-items:stretch;" onclick="openDealDetail('${d.id}')">
+        <div class="title">
+          ${roleIcon} ${roleLabel} · ${d.counterparty}
+          <span class="status-pill ${d.status}">${STATUS_LABELS[d.status]}</span>
+        </div>
+        <div class="meta">deal: ${d.id}</div>
+        <div class="meta">ptr: ${d.pointer} · ${d.price} ANT</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ---------- Offers ----------
+function renderOffers() {
+  const incoming = state.offers.filter(o => o.direction === 'incoming');
+  const outgoing = state.offers.filter(o => o.direction === 'outgoing');
+
+  const incEl = document.getElementById('incomingOffers');
+  incEl.innerHTML = incoming.length === 0
+    ? '<div class="empty">No incoming offers</div>'
+    : incoming.map(o => offerRow(o, 'incoming')).join('');
+
+  const outEl = document.getElementById('outgoingOffers');
+  outEl.innerHTML = outgoing.length === 0
+    ? '<div class="empty">You haven\'t published any offers yet</div>'
+    : outgoing.map(o => offerRow(o, 'outgoing')).join('');
+}
+
+function offerRow(o, direction) {
+  const who = direction === 'incoming' ? `from ${o.seller}` : `to ${o.buyer}`;
+  return `
+    <div class="offer">
+      <div class="info">
+        <div class="title">
+          ${who}
+          <span class="status-pill ${o.status}">${o.status}</span>
+        </div>
+        <div class="meta">ptr: ${o.pointer}</div>
+        <div class="meta">price: ${o.price} ANT · deadline: ${o.deadline}</div>
+      </div>
+      <button class="btn small" onclick="showOfferDetail('${o.id}')">Open</button>
+    </div>
+  `;
+}
+
+function publishOffer() {
+  const buyer = document.getElementById('buyerAddr').value;
+  const root = document.getElementById('rootAddr').value;
+  const pointer = document.getElementById('pointerAddr').value;
+  const target = document.getElementById('targetAddr').value;
+  const price = document.getElementById('price').value;
+  const id = '0xOFR' + Math.random().toString(16).slice(2, 6) + '...' + Math.random().toString(16).slice(2, 6);
+  state.offers.push({
+    id, direction: 'outgoing',
+    seller: '0xYou...beef', buyer,
+    root, pointer, target,
+    pubkey: 'bls:0xYOUR...key1',
+    price,
+    deadline: '2026-12-20 18:00 UTC',
+    status: 'open',
+    tx: '0x' + Math.random().toString(16).slice(2, 10) + '...' + id.slice(-4),
+    block: '312 461 000',
+    publishedAt: '2026-12-09 ' + new Date().toISOString().slice(11, 16) + ' UTC'
+  });
+  showToast('Offer published in the Arbitrum smart contract');
+  document.getElementById('createCard').style.display = 'none';
+  renderOffers();
+}
+
+// ---------- Offer detail ----------
+function showOfferDetail(offerId) {
+  const offer = state.offers.find(o => o.id === offerId);
+  if (!offer) return;
+  state.currentOffer = offer;
+  go('offerDetail');
+}
+
+function renderOfferDetail() {
+  const o = state.currentOffer;
+  if (!o) return;
+  document.getElementById('odId').textContent = o.id;
+  document.getElementById('odId').dataset.copy = o.id;
+  document.getElementById('odStatus').textContent = o.status.toUpperCase();
+  document.getElementById('odStatus').className = 'status-pill ' + o.status;
+  document.getElementById('odTx').textContent = o.tx;
+  document.getElementById('odTx').dataset.copy = o.tx;
+  document.getElementById('odBlock').textContent = o.block;
+  document.getElementById('odPublished').textContent = o.publishedAt;
+  document.getElementById('odSeller').textContent = o.seller;
+  document.getElementById('odBuyer').textContent = o.buyer;
+  document.getElementById('odRoot').textContent = o.root;
+  document.getElementById('odPointer').textContent = o.pointer;
+  document.getElementById('odTarget').textContent = o.target;
+  document.getElementById('odPubkey').textContent = o.pubkey;
+  document.getElementById('odDeadline').textContent = o.deadline;
+  document.getElementById('odPrice').textContent = o.price + ' ANT';
+
+  const startBtn = document.getElementById('odStartBtn');
+  const cancelBtn = document.getElementById('odCancelBtn');
+
+  if (o.direction === 'incoming') {
+    startBtn.style.display = o.status === 'open' ? 'inline-flex' : 'none';
+    cancelBtn.style.display = 'none';
+  } else {
+    startBtn.style.display = 'none';
+    cancelBtn.style.display = o.status === 'open' ? 'inline-flex' : 'none';
+  }
+}
+
+function startDealFromOffer() {
+  const o = state.currentOffer;
+  if (!o) return;
+  const newDeal = {
+    id: '0xDEAL' + Math.random().toString(16).slice(2, 6) + '...' + Math.random().toString(16).slice(2, 6),
+    offerId: o.id,
+    role: 'buyer',
+    counterparty: o.seller,
+    seller: o.seller,
+    buyer: o.buyer,
+    pointer: o.pointer,
+    target: o.target,
+    price: o.price,
+    status: 'open',
+    createdAt: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
+  };
+  state.deals.unshift(newDeal);
+  state.currentDeal = newDeal;
+  go('dealDetail');
+  showToast('Deal created. Lock tokens to continue');
+}
+
+function cancelOfferFromDetail() {
+  const o = state.currentOffer;
+  if (!o) return;
+  o.status = 'expired';
+  showToast('Offer cancelled', 'err');
+  go('offers');
+}
+
+// ---------- Deals list ----------
+function renderDealsList() {
+  const el = document.getElementById('dealsList');
+  if (state.deals.length === 0) {
+    el.innerHTML = '<div class="empty">No deals</div>';
+    return;
+  }
+  el.innerHTML = state.deals.map(d => {
+    const roleIcon = d.role === 'buyer' ? '🛒' : '💰';
+    const roleLabel = d.role === 'buyer' ? 'Buyer' : 'Seller';
+    return `
+      <div class="offer clickable" style="flex-direction:column; align-items:stretch;" onclick="openDealDetail('${d.id}')">
+        <div class="title">
+          ${roleIcon} ${roleLabel} · ${d.counterparty}
+          <span class="status-pill ${d.status}">${STATUS_LABELS[d.status]}</span>
+        </div>
+        <div class="meta">deal: ${d.id}</div>
+        <div class="meta">ptr: ${d.pointer} · ${d.price} ANT</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ---------- Deal detail ----------
+const DEAL_STEPS = [
+  { t: 'Offer published', d: 'Terms recorded in the Arbitrum smart contract' },
+  { t: 'Tokens locked', d: 'Buyer deposited ANT into escrow' },
+  { t: 'Seller updates pointer', d: 'Updating the last pointer in the Autonomi network' },
+  { t: 'Oracles fetch data', d: 'Request via trusted Autonomi gateway' },
+  { t: 'Contract verifies', d: 'Signature, finalization, compliance with terms' },
+  { t: 'Tokens unlocked', d: 'ANT transferred to Seller' }
+];
+
+function getDealProgress(status) {
+  switch (status) {
+    case 'open': return { done: 1, active: -1 };
+    case 'locked': return { done: 2, active: -1 };
+    case 'verifying': return { done: 3, active: 3 };
+    case 'done': return { done: 6, active: -1 };
+    case 'expired': return { done: 1, active: -1 };
+    default: return { done: 0, active: -1 };
+  }
+}
+
+function openDealDetail(dealId) {
+  const d = state.deals.find(x => x.id === dealId);
+  if (!d) return;
+  state.currentDeal = d;
+  go('dealDetail');
+}
+
+function renderDealDetail() {
+  const d = state.currentDeal;
+  if (!d) return;
+
+  document.getElementById('ddId').textContent = d.id;
+  document.getElementById('ddId').dataset.copy = d.id;
+  document.getElementById('ddStatus').textContent = STATUS_LABELS[d.status];
+  document.getElementById('ddStatus').className = 'status-pill ' + d.status;
+
+  const roleIcon = d.role === 'buyer' ? '🛒' : '💰';
+  const roleLabel = d.role === 'buyer' ? 'Buyer' : 'Seller';
+  document.getElementById('ddRole').textContent = roleIcon + ' ' + roleLabel;
+  document.getElementById('ddCounterparty').textContent = d.counterparty;
+  document.getElementById('ddPointer').textContent = d.pointer;
+  document.getElementById('ddTarget').textContent = d.target;
+  document.getElementById('ddPrice').textContent = d.price + ' ANT';
+  document.getElementById('ddCreated').textContent = d.createdAt;
+
+  const warn = document.getElementById('ddWarning');
+  if (d.status === 'expired') {
+    warn.innerHTML = '<div class="warning-banner">⚠ Deal expired. The buyer can withdraw locked funds.</div>';
+    warn.style.display = 'block';
+  } else {
+    warn.style.display = 'none';
+  }
+
+  document.getElementById('ddChain').innerHTML = `
+    <div class="chain-node final">root<span class="hash">ptr:0x11...</span></div>
+    <span class="chain-arrow">→</span>
+    <div class="chain-node final">mid-1<span class="hash">ptr:0x22...</span></div>
+    <span class="chain-arrow">→</span>
+    <div class="chain-node target">seller<span class="hash">${d.pointer}</span></div>
+    <span class="chain-arrow">→</span>
+    <div class="chain-node">target<span class="hash">${d.target}</span></div>
+  `;
+
+  const checksEl = document.getElementById('ddChecks');
+  const checksDone = d.status !== 'open';
+  const checkList = [
+    { label: 'All pointers up to the last one are finalized', ok: checksDone },
+    { label: 'Pointer signatures are valid', ok: checksDone },
+    { label: 'The last pointer is not yet finalized (can be updated)', ok: checksDone }
+  ];
+  checksEl.innerHTML = checkList.map(c => `
+    <div class="check ${c.ok ? 'ok' : 'pending'}">
+      <div class="icon">${c.ok ? '✓' : '…'}</div>
+      <div class="txt">${c.label}</div>
+    </div>
+  `).join('');
+
+  const p = getDealProgress(d.status);
+  document.getElementById('ddSteps').innerHTML = DEAL_STEPS.map((s, i) => {
+    let cls = '';
+    if (i < p.done) cls = 'done';
+    else if (i === p.active) cls = 'active';
+    else if (d.status === 'expired' && i > 0) cls = 'fail';
+    return `
+      <li class="step ${cls}">
+        <div class="marker">${cls === 'done' ? '✓' : (cls === 'fail' ? '✗' : i + 1)}</div>
+        <div class="body">
+          <div class="title">${s.t}</div>
+          <div class="desc">${s.d}</div>
+        </div>
+      </li>
+    `;
+  }).join('');
+
+  renderDealActions(d);
+}
+
+function renderDealActions(d) {
+  const el = document.getElementById('ddActions');
+  const b = (label, action, cls = '', dis = false) =>
+    `<button class="btn ${cls}" ${dis ? 'disabled' : ''} onclick="${action}">${label}</button>`;
+
+  let html = '';
+  if (d.status === 'open') {
+    if (d.role === 'buyer') {
+      html = b('Verify chain', `ddVerifyChain('${d.id}')`, 'secondary')
+           + b('Lock tokens', `ddLockTokens('${d.id}')`);
+    } else {
+      html = b('Awaiting buyer', '', 'secondary', true)
+           + b('Cancel offer', `ddCancelDeal('${d.id}')`, 'danger');
+    }
+  } else if (d.status === 'locked') {
+    if (d.role === 'buyer') {
+      html = b('Awaiting seller', '', 'secondary', true)
+           + b('Request refund', `ddRefund('${d.id}')`, 'danger');
+    } else {
+      html = b('Update pointer', `ddUpdatePointer('${d.id}')`, 'secondary')
+           + b('Initiate verification', `ddInitiateVerify('${d.id}')`);
+    }
+  } else if (d.status === 'verifying') {
+    html = b('Verification in progress…', '', 'secondary', true);
+  } else if (d.status === 'done') {
+    html = '<span style="color:var(--green);font-size:13px;">✓ Deal completed. Tokens transferred to Seller.</span>';
+  } else if (d.status === 'expired') {
+    if (d.role === 'buyer') html = b('Withdraw funds', `ddRefund('${d.id}')`, 'danger');
+    else html = '<span style="color:var(--muted);font-size:13px;">Deal expired.</span>';
+  }
+  el.innerHTML = html;
+}
+
+// ---------- Deal actions ----------
+function ddVerifyChain(id) {
+  const d = state.deals.find(x => x.id === id);
+  if (!d) return;
+  showToast('Pointer chain verified — all correct');
+}
+
+function ddLockTokens(id) {
+  const d = state.deals.find(x => x.id === id);
+  if (!d) return;
+  d.status = 'locked';
+  renderDealDetail();
+  showToast(`Locked ${d.price} ANT in the smart contract`);
+}
+
+function ddCancelDeal(id) {
+  const d = state.deals.find(x => x.id === id);
+  if (!d) return;
+  d.status = 'expired';
+  renderDealDetail();
+  showToast('Offer cancelled by seller');
+}
+
+function ddUpdatePointer(id) {
+  showToast('Pointer updated in the Autonomi network');
+}
+
+function ddInitiateVerify(id) {
+  const d = state.deals.find(x => x.id === id);
+  if (!d) return;
+  d.status = 'verifying';
+  renderDealDetail();
+  showToast('Oracles received the task via trusted gateway…');
+  setTimeout(() => {
+    d.status = 'done';
+    renderDealDetail();
+    showToast(`Deal ${d.id}: tokens transferred to seller`, 'ok');
+  }, 4000);
+}
+
+function ddRefund(id) {
+  const d = state.deals.find(x => x.id === id);
+  if (!d) return;
+  d.status = 'expired';
+  renderDealDetail();
+  showToast('Refund to buyer completed', 'ok');
+}
+
+// ---------- Nav binding ----------
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.addEventListener('click', () => go(btn.dataset.view));
+});
+
+// ---------- Init ----------
+renderOffers();
+renderActiveDeals();
+renderDealsList();
+</script>
+</body>
+</html>
