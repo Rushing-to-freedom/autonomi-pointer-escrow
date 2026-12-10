@@ -1,4 +1,4 @@
-# autonomi-pointer-escrow
+# autonomi-pointer-escrow [![Live Mockup](https://img.shields.io/badge/mockup-live-brightgreen)](https://rushing-to-freedom.github.io/autonomi-pointer-escrow/mockup/)
 Trustless escrow for buying and selling Pointers in Autonomi 2.0, settled in ANT on Arbitrum One.
 
 # Autonomi Escrow — Full Project Description
