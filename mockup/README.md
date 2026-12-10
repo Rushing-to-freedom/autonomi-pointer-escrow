@@ -1,6 +1,4 @@
-[![Live Mockup](https://img.shields.io/badge/mockup-live-brightgreen)](https://rushing-to-freedom.github.io/autonomi-pointer-escrow/mockup/)
-
-# UI Mockup
+# UI Mockup [![Live Mockup](https://img.shields.io/badge/mockup-live-brightgreen)](https://rushing-to-freedom.github.io/autonomi-pointer-escrow/mockup/)
 
 Static HTML/CSS/JS mockup of the Autonomi Escrow wallet interface.
 
